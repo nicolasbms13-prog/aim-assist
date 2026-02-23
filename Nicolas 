@@ -1,0 +1,223 @@
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- --- CONFIGURAÇÕES DE KEY ---
+local KEY_SISTEMA = "NICKZIN-KEY-2024" -- Altere aqui a sua Key
+local KeyValida = false
+
+-- --- ESTADOS DAS FUNÇÕES ---
+local ModStates = {
+    Aim = false,
+    Box = false,
+    Line = false,
+    Spin = false,
+    Speed = false
+}
+
+local SpeedValue = 80
+local SpinSpeed = 500
+local AimFOV = 150 
+local AimSmoothness = 0.15
+
+local Cores = {
+    Painel = Color3.fromRGB(160, 32, 240), -- Roxo padrão
+    Fundo = Color3.fromRGB(10, 10, 10),
+    TextoOn = Color3.fromRGB(0, 255, 100),
+    TextoOff = Color3.fromRGB(255, 50, 50)
+}
+
+-- --- INTERFACE ---
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "NickzinSystem"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- FRAME DE KEY (Aparece primeiro)
+local KeyFrame = Instance.new("Frame", ScreenGui)
+KeyFrame.Size = UDim2.new(0, 260, 0, 160)
+KeyFrame.Position = UDim2.new(0.5, -130, 0.5, -80)
+KeyFrame.BackgroundColor3 = Cores.Fundo
+Instance.new("UICorner", KeyFrame)
+
+local KeyTitle = Instance.new("TextLabel", KeyFrame)
+KeyTitle.Size = UDim2.new(1, 0, 0, 40)
+KeyTitle.Text = "NICKZIN MODS - SISTEMA DE KEY"
+KeyTitle.TextColor3 = Cores.Painel
+KeyTitle.Font = Enum.Font.GothamBold
+KeyTitle.TextSize = 14
+KeyTitle.BackgroundTransparency = 1
+
+local KeyInput = Instance.new("TextBox", KeyFrame)
+KeyInput.Size = UDim2.new(0, 220, 0, 35)
+KeyInput.Position = UDim2.new(0.5, -110, 0.45, 0)
+KeyInput.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+KeyInput.PlaceholderText = "Insira sua Key aqui..."
+KeyInput.Text = ""
+KeyInput.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", KeyInput)
+
+local VerifyBtn = Instance.new("TextButton", KeyFrame)
+VerifyBtn.Size = UDim2.new(0, 220, 0, 35)
+VerifyBtn.Position = UDim2.new(0.5, -110, 0.75, 0)
+VerifyBtn.BackgroundColor3 = Cores.Painel
+VerifyBtn.Text = "VERIFICAR KEY"
+VerifyBtn.TextColor3 = Color3.new(1, 1, 1)
+VerifyBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", VerifyBtn)
+
+-- MENU PRINCIPAL
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 220, 0, 380)
+MainFrame.Position = UDim2.new(0.5, -110, 0.5, -190)
+MainFrame.BackgroundColor3 = Cores.Fundo
+MainFrame.Visible = false
+MainFrame.Active = true
+
+local TitleBar = Instance.new("Frame", MainFrame)
+TitleBar.Size = UDim2.new(1, 0, 0, 35)
+TitleBar.BackgroundColor3 = Cores.Painel
+
+local TitleLabel = Instance.new("TextLabel", TitleBar)
+TitleLabel.Size = UDim2.new(1, 0, 1, 0); TitleLabel.Position = UDim2.new(0,10,0,0); TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "NICKZIN MODS 1.0V"; TitleLabel.TextColor3 = Color3.new(1,1,1); TitleLabel.Font = Enum.Font.GothamBold
+
+-- Créditos no Painel
+local Credits = Instance.new("TextLabel", MainFrame)
+Credits.Size = UDim2.new(1, 0, 0, 40); Credits.Position = UDim2.new(0,0,1,-45); Credits.BackgroundTransparency = 1
+Credits.Text = "IG: @nic10_sp\nTK: @nickzin7_"; Credits.TextColor3 = Color3.new(0.5,0.5,0.5); Credits.TextSize = 10; Credits.Font = Enum.Font.Gotham
+
+-- Função Arrastar
+local dragging, dragStart, startPos
+TitleBar.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+        dragging = true; dragStart = i.Position; startPos = MainFrame.Position
+    end
+end)
+UIS.InputChanged:Connect(function(i)
+    if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType.Touch) then
+        local delta = i.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+UIS.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end end)
+
+-- Função para criar botões com indicador ON/OFF
+local function criarBotaoConfig(nome, pos, keyState, callback)
+    local btn = Instance.new("TextButton", MainFrame)
+    btn.Size = UDim2.new(1, 0, 0, 40)
+    btn.Position = pos
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+
+    local lbl = Instance.new("TextLabel", btn)
+    lbl.Size = UDim2.new(1, -20, 1, 0)
+    lbl.Position = UDim2.new(0, 10, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.GothamSemibold
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    local function atualizarTexto()
+        local status = ModStates[keyState] and "ON" or "OFF"
+        local cor = ModStates[keyState] and Cores.TextoOn or Cores.TextoOff
+        lbl.Text = nome .. ": " .. status
+        lbl.TextColor3 = cor
+    end
+
+    btn.MouseButton1Click:Connect(function()
+        ModStates[keyState] = not ModStates[keyState]
+        atualizarTexto()
+        callback(ModStates[keyState])
+    end)
+
+    atualizarTexto()
+end
+
+-- Botões do Mod
+criarBotaoConfig("Aimbot Legit", UDim2.new(0,0,0,45), "Aim", function(v) end)
+criarBotaoConfig("ESP Box", UDim2.new(0,0,0,85), "Box", function(v) end)
+criarBotaoConfig("ESP Linha", UDim2.new(0,0,0,125), "Line", function(v) end)
+criarBotaoConfig("Spin Bot", UDim2.new(0,0,0,165), "Spin", function(v) end)
+criarBotaoConfig("Speed Hack", UDim2.new(0,0,0,205), "Speed", function(v) end)
+
+-- --- LÓGICA DA KEY ---
+VerifyBtn.MouseButton1Click:Connect(function()
+    if KeyInput.Text == KEY_SISTEMA then
+        KeyFrame.Visible = false
+        MainFrame.Visible = true
+        KeyValida = true
+    else
+        KeyInput.Text = ""
+        KeyInput.PlaceholderText = "KEY INVÁLIDA!"
+    end
+end)
+
+-- --- LOOP DE FUNÇÕES ---
+local EspObjects = {}
+RunService.RenderStepped:Connect(function(dt)
+    if not KeyValida then return end
+    
+    -- Aimbot Suave
+    if ModStates.Aim and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+        local target = nil; local dist = AimFOV
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("Head") and p.Character.Humanoid.Health > 0 then
+                local pos, onS = Camera:WorldToViewportPoint(p.Character.Head.Position)
+                if onS then
+                    local m = (Vector2.new(pos.X, pos.Y) - Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)).Magnitude
+                    if m < dist then target = p; dist = m end
+                end
+            end
+        end
+        if target then
+            Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(Camera.CFrame.Position, target.Character.Head.Position), AimSmoothness)
+        end
+    end
+
+    -- Speed & Spin
+    if ModStates.Speed and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        LocalPlayer.Character.Humanoid.WalkSpeed = SpeedValue
+    else
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid.WalkSpeed = 16 -- Normal
+        end
+    end
+    
+    if ModStates.Spin and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame *= CFrame.Angles(0, math.rad(SpinSpeed * dt), 0)
+    end
+
+    -- ESP Visuals
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            if not EspObjects[p] then
+                local b = Instance.new("Frame", ScreenGui); b.BackgroundTransparency = 1; Instance.new("UIStroke", b).Thickness = 1.2
+                local l = Instance.new("Frame", ScreenGui); l.BorderSizePixel = 0
+                EspObjects[p] = {Box = b, Line = l}
+            end
+            local data = EspObjects[p]
+            local char = p.Character
+            if char and char:FindFirstChild("HumanoidRootPart") and char.Humanoid.Health > 0 then
+                local pos, onS = Camera:WorldToViewportPoint(char.HumanoidRootPart.Position)
+                if onS then
+                    if ModStates.Box then
+                        local h = math.abs(Camera:WorldToViewportPoint(char.HumanoidRootPart.Position + Vector3.new(0,3,0)).Y - Camera:WorldToViewportPoint(char.HumanoidRootPart.Position - Vector3.new(0,3.5,0)).Y)
+                        data.Box.Visible = true; data.Box.Size = UDim2.new(0, h*0.6, 0, h); data.Box.Position = UDim2.new(0, pos.X - (h*0.6)/2, 0, pos.Y - h/2)
+                        data.Box.UIStroke.Color = Cores.Painel
+                    else data.Box.Visible = false end
+                    
+                    if ModStates.Line then
+                        local start = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y)
+                        local mag = (Vector2.new(pos.X, pos.Y) - start).Magnitude
+                        data.Line.Visible = true; data.Line.BackgroundColor3 = Cores.Painel; data.Line.Size = UDim2.new(0, mag, 0, 1)
+                        data.Line.Position = UDim2.new(0, start.X, 0, start.Y); data.Line.AnchorPoint = Vector2.new(0,0.5)
+                        data.Line.Rotation = math.deg(math.atan2(pos.Y - start.Y, pos.X - start.X))
+                    else data.Line.Visible = false end
+                else data.Box.Visible = false; data.Line.Visible = false end
+            else data.Box.Visible = false; data.Line.Visible = false end
+        end
+    end
+end)
